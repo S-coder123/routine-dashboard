@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Daily Routine Dashboard</title>
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background: #0d0d0d;
+        color: #e6e6e6;
+        padding: 20px;
+        margin: 0;
+    }
+
+    h1 {
+        color: #6cf;
+        text-align: center;
+        margin-bottom: 30px;
+    }
+
+    .section {
+        background: #1a1a1a;
+        padding: 20px;
+        margin-bottom: 25px;
+        border-radius: 10px;
+        box-shadow: 0 0 10px #000;
+    }
+
+    h2 {
+        color: #5abaff;
+        margin-top: 0;
+    }
+
+    .label {
+        color: #aaa;
+        font-size: 0.9em;
+    }
+
+    .progress-container {
+        width: 100%;
+        background: #333;
+        border-radius: 8px;
+        overflow: hidden;
+        margin-top: 10px;
+        height: 20px;
+    }
+
+    .progress-bar {
+        height: 100%;
+        background: #6cf;
+        width: 0%;
+        transition: width 0.5s linear;
+    }
+
+    .clock {
+        text-align: center;
+        font-size: 1.4em;
+        margin-bottom: 20px;
+        color: #9cf;
+    }
+
+    @media (max-width: 600px) {
+        body { padding: 10px; }
+        h1 { font-size: 1.6em; }
+    }
+</style>
+</head>
+<body>
+
+<h1>Daily Routine Dashboard</h1>
+
+<div class="clock" id="clock"></div>
+
+<div class="section">
+    <h2>Current Task</h2>
+    <div id="currentTask"></div>
+    <div class="label" id="timeFrame"></div>
+
+    <div class="label">Progress in Current Task:</div>
+    <div class="progress-container">
+        <div class="progress-bar" id="currentProgress"></div>
+    </div>
+</div>
+
+<div class="section">
+    <h2>Next Task</h2>
+    <div id="nextTask"></div>
+    <div class="label" id="nextCountdown"></div>
+</div>
+
+<div class="section">
+    <h2>Evening Tasks Remaining</h2>
+    <div id="eveningTasks"></div>
+</div>
+
+<div class="section">
+    <h2>Morning Tasks Remaining</h2>
+    <div id="morningTasks"></div>
+</div>
+
+<div class="section">
+    <h2>Day Completion</h2>
+    <div class="label">Percentage of Day Completed:</div>
+    <div class="progress-container">
+        <div class="progress-bar" id="dayProgress"></div>
+    </div>
+</div>
+
+<script>
+// ---------------------------
+// YOUR SCHEDULE
+// ---------------------------
+const tasks = [
+    { name: "Bedtime", start: "00:14" },
+    { name: "Wake Up", start: "08:14" },
+    { name: "Shower and Dressed", start: "08:34" },
+    { name: "Breakfast & Meds", start: "08:54" },
+    { name: "Walk/Run", start: "09:14" },
+    { name: "Ready for Uni", start: "09:44" },
+    { name: "Stop Work/Last Meal", start: "22:14" },
+    { name: "Screens Off/Tea", start: "22:29" },
+    { name: "Random Task", start: "22:44" },
+    { name: "Reading", start: "23:44" }
+];
+
+function toTimeValue(t) {
+    const [h, m] = t.split(":").map(Number);
+    return h/24 + m/(24*60);
+}
+
+function nowValue() {
+    const d = new Date();
+    return (d.getHours()/24) + (d.getMinutes()/(24*60)) + (d.getSeconds()/(24*3600));
+}
+
+function getCurrentTask() {
+    const now = nowValue();
+    let currentIndex = tasks.length - 1;
+
+    for (let i = 0; i < tasks.length; i++) {
+        const start = toTimeValue(tasks[i].start);
+        const next = toTimeValue(tasks[(i+1) % tasks.length].start);
+        const nextFixed = next < start ? next + 1 : next;
+
+        if (now >= start && now < nextFixed) {
+            currentIndex = i;
+            break;
+        }
+    }
+    return currentIndex;
+}
+
+function countdownTo(timeValue) {
+    const now = nowValue();
+    let diff = timeValue - now;
+    if (diff < 0) diff += 1;
+
+    const totalSec = Math.floor(diff * 24 * 3600);
+    const h = String(Math.floor(totalSec / 3600)).padStart(2, "0");
+    const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
+    const s = String(totalSec % 60).padStart(2, "0");
+
+    return `${h}:${m}:${s}`;
+}
+
+function updateClock() {
+    const d = new Date();
+    document.getElementById("clock").textContent =
+        d.toLocaleTimeString("en-GB", { hour12: false });
+}
+
+function updateDashboard() {
+    updateClock();
+
+    const now = nowValue();
+    const currentIndex = getCurrentTask();
+    const currentTask = tasks[currentIndex];
+    const nextTask = tasks[(currentIndex + 1) % tasks.length];
+
+    const start = toTimeValue(currentTask.start);
+    let end = toTimeValue(nextTask.start);
+    if (end < start) end += 1;
+
+    document.getElementById("currentTask").textContent = currentTask.name;
+    document.getElementById("timeFrame").textContent =
+        `${currentTask.start} → ${nextTask.start}`;
+
+    document.getElementById("nextTask").textContent = nextTask.name;
+    document.getElementById("nextCountdown").textContent =
+        "Starts in " + countdownTo(toTimeValue(nextTask.start));
+
+    const evening = tasks.slice(6).map(t => t.name).join("<br>");
+    document.getElementById("eveningTasks").innerHTML = evening;
+
+    const morning = tasks.slice(1, 6).map(t => t.name).join("<br>");
+    document.getElementById("morningTasks").innerHTML = morning;
+
+    const taskProgress = ((now - start) / (end - start)) * 100;
+    document.getElementById("currentProgress").style.width =
+        Math.min(Math.max(taskProgress, 0), 100) + "%";
+
+    const dayProgress = now * 100;
+    document.getElementById("dayProgress").style.width =
+        Math.min(Math.max(dayProgress, 0), 100) + "%";
+}
+
+updateDashboard();
+setInterval(updateDashboard, 1000);
+</script>
+
+</body>
+</html>
